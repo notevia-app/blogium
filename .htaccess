@@ -1,0 +1,220 @@
+# URL Yeniden Yazma Motorunu Aktif Hale Getir
+RewriteEngine On
+
+# =================================================================
+# 1. TEK SIÇRAMALI ZORUNLU HTTPS + KANONİK HOST (www.blogium.net)
+#    (SSL yenilemesi için acme-challenge hariç tutulur)
+# =================================================================
+RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} !^www\.blogium\.net$ [NC]
+RewriteRule ^(.*)$ https://www.blogium.net/$1 [L,R=301]
+
+# =================================================================
+# 2. BOT VE SPIDER TRAP KORUMASI (/signin ve /signup)
+# =================================================================
+# İç içe redirect parametresi içeren /signin ve /signup döngü URL'lerini kes (410 Gone)
+RewriteCond %{REQUEST_URI} ^/(?:signin|signup)(?:\.php)?/?$ [NC]
+RewriteCond %{QUERY_STRING} (?:^|&)redirect=(?:https?(?::|%3A))?(?:%2F|/)*(?:signin|signup)(?:(?:\.|%2E)php)?(?:%2F|/|%3F|\?|&|$) [NC]
+RewriteRule ^ - [G,L]
+
+RewriteCond %{REQUEST_URI} ^/(?:signin|signup)(?:\.php)?/?$ [NC]
+RewriteCond %{QUERY_STRING} (?:^|&)redirect=.*(?:%3F|\?|%26|&)redirect(?:%3D|=) [NC]
+RewriteRule ^ - [G,L]
+
+# Agresif crawler botların auth sayfalarına erişimini kes (403 Forbidden)
+RewriteCond %{REQUEST_URI} ^/(?:signin|signup|forgot_password|reset_password|verify_email)(?:\.php)?/?$ [NC]
+RewriteCond %{HTTP_USER_AGENT} (meta-externalagent|meta-externalfetcher|facebookexternalhit|Bytespider|GPTBot|ClaudeBot|CCBot|Amazonbot|AhrefsBot|SemrushBot|MJ12bot|DotBot) [NC]
+RewriteRule ^ - [F,L]
+
+# =================================================================
+# 3. MİNİ WAF (WEB APPLICATION FIREWALL) KURALLARI
+# =================================================================
+<IfModule mod_rewrite.c>
+    # Reklam doğrulama dosyalarını Mini WAF dışında tut.
+    RewriteRule ^(ads\.txt|app-ads\.txt)$ - [S=1]
+
+    # Zararlı bot ve şüpheli User-Agent engellemesi
+    RewriteCond %{HTTP_USER_AGENT} (libwww-perl|wget|python|nikto|curl|scan|java|winhttp|clshttp|loader) [NC,OR]
+    RewriteCond %{HTTP_USER_AGENT} (<|>|'|%0A|%0D|%27|%3C|%3E|%00) [NC,OR]
+
+    # URL üzerinden saldırı girişimleri
+    RewriteCond %{QUERY_STRING} (<|%3C).*script.*(>|%3E) [NC,OR]
+    RewriteCond %{QUERY_STRING} GLOBALS(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} _REQUEST(=|\[|\%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} (UNION|SELECT|INSERT|UPDATE|DELETE|DROP|TRUNCATE|DECLARE).*FROM [NC]
+
+    RewriteRule ^(.*)$ - [F,L]
+</IfModule>
+
+# .well-known, api ve cache yollarına dokunma
+RewriteRule ^(?:\.well-known|api|cache)(?:/|$) - [L]
+
+# =================================================================
+# 4. ÖNCELİKLİ URL YÖNLENDİRME KURALLARI
+# =================================================================
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+
+# Blogium yasal metinleri
+RewriteRule ^(gizlilik-politikasi|cerez-politikasi|kvkk-aydinlatma|kullanim-kosullari|hesap-silme)/?$ $1.php [L]
+
+# --- Yazı (Post) Sayfaları ---
+RewriteCond %{THE_REQUEST} \s/post\.php\?slug=([^\s&]+)\s [NC]
+RewriteRule ^ /yazi/%1? [R=301,L]
+RewriteCond %{QUERY_STRING} ^slug=([^&]+)$
+RewriteRule ^post/?$ /yazi/%1? [R=301,L]
+RewriteRule ^yazi/([a-zA-Z0-9\-]+)/?$ post.php?slug=$1 [L,QSA]
+
+# --- Kategori Sayfaları ---
+RewriteCond %{THE_REQUEST} \s/category\.php\?slug=([^\s&]+)\s [NC]
+RewriteRule ^ /kategori/%1? [R=301,L]
+RewriteCond %{QUERY_STRING} ^slug=([^&]+)$
+RewriteRule ^category/?$ /kategori/%1? [R=301,L]
+RewriteRule ^kategori/([a-zA-Z0-9\-]+)/?$ category.php?slug=$1 [L,QSA]
+
+# Ana sayfa dinamik filtreleri
+RewriteRule ^filtre/([a-zA-Z0-9-]+)/?$ index.php?filtre=$1 [L,QSA]
+
+# --- Arama (Search) Sayfaları ---
+RewriteCond %{THE_REQUEST} \s/search\.php\?q=([^\s&]+)\s [NC]
+RewriteRule ^ /arama/%1? [R=301,L]
+RewriteCond %{QUERY_STRING} ^q=([^&]+)$
+RewriteRule ^search/?$ /arama/%1? [R=301,L]
+RewriteRule ^arama/([^/]+)/?$ search.php?q=$1 [L,QSA]
+
+# --- Şifre Sıfırlama (Reset Password) Sayfaları ---
+RewriteCond %{THE_REQUEST} \s/reset_password\.php\?token=([^\s&]+)\s [NC]
+RewriteRule ^ /sifre-sifirla/%1? [R=301,L]
+RewriteCond %{QUERY_STRING} ^token=([^&]+)$
+RewriteRule ^reset_password/?$ /sifre-sifirla/%1? [R=301,L]
+RewriteRule ^sifre-sifirla/([^/]+)/?$ reset_password.php?token=$1 [L,QSA]
+
+# =================================================================
+# 5. .PHP UZANTISINI GİZLEME (api, cache, .well-known ve errors hariç)
+# =================================================================
+RewriteCond %{REQUEST_METHOD} !POST
+RewriteCond %{THE_REQUEST} \s/+index\.php(?:\s|\?) [NC]
+RewriteRule ^index\.php$ / [R=301,L]
+
+RewriteCond %{REQUEST_METHOD} !POST
+RewriteCond %{REQUEST_URI} !^/(?:api|cache|\.well-known|errors)(?:/|$)
+RewriteCond %{THE_REQUEST} \s/+(.+?)\.php[\s?]
+RewriteRule ^ /%1 [R=301,L]
+
+RewriteCond %{REQUEST_URI} !^/$
+RewriteCond %{REQUEST_URI} !^/(?:api|cache|\.well-known)(?:/|$)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}\.php -f
+RewriteRule ^(.*?)/?$ $1.php [L]
+
+# =================================================================
+# 6. GÜVENLİK VE SEO BAŞLIKLARI
+# =================================================================
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "DENY"
+    Header always set X-XSS-Protection "1; mode=block"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header always set Content-Security-Policy "default-src 'self' https: data: blob:; script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https:; frame-src 'self' https: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests;"
+
+    # Admin panelinden dış sitelere URL sızıntısını önle
+    SetEnvIf Request_URI "^/adminpanel" IS_ADMIN=1
+    Header always set Referrer-Policy "no-referrer" env=IS_ADMIN
+
+    # Auth ve kişisel sayfaları arama indekslerinden çıkar
+    SetEnvIf Request_URI "^/(?:signin|signup|forgot_password|reset_password|sifre-sifirla|verify_email|account_settings|saved_post|liked_post|adminpanel)(?:\.php)?(?:/|$)" IS_NOINDEX=1
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive" env=IS_NOINDEX
+
+    # Arama sonuç sayfalarını indeksleme ama linkleri takip et
+    SetEnvIf Request_URI "^/(?:arama|search)(?:\.php)?(?:/|$)" IS_SEARCH=1
+    Header always set X-Robots-Tag "noindex, follow" env=IS_SEARCH
+</IfModule>
+
+# =================================================================
+# 7. SİSTEM VE HATA AYARLARI
+# =================================================================
+ErrorDocument 400 /errors/400.php
+ErrorDocument 403 /errors/403.php
+ErrorDocument 404 /errors/404.php
+ErrorDocument 500 /errors/500.php
+Options -Indexes
+
+<FilesMatch "(?i)^(?:error_log|.*\.(?:log|ini|sql|sqlite|db|bak|backup|old|orig|swp|conf|pem|key|env|lock|zip|tar|gz|7z)|composer\.(?:json|lock)|service-account-key\.json|\.ht.*|\.env.*)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)^(?:blogium-config\.php|nvidia_config\.php)$">
+    Require all denied
+</FilesMatch>
+
+# BEGIN cPanel-generated php ini directives, do not edit
+<IfModule php8_module>
+   php_flag display_errors Off
+   php_value max_execution_time 30
+   php_value max_input_time 60
+   php_value max_input_vars 1000
+   php_value memory_limit 128M
+   php_value post_max_size 128M
+   php_value session.gc_maxlifetime 1440
+   php_value session.save_path "/var/cpanel/php/sessions/ea-php82"
+   php_value upload_max_filesize 128M
+   php_flag zlib.output_compression Off
+</IfModule>
+<IfModule lsapi_module>
+   php_flag display_errors Off
+   php_value max_execution_time 30
+   php_value max_input_time 60
+   php_value max_input_vars 1000
+   php_value memory_limit 128M
+   php_value post_max_size 128M
+   php_value session.gc_maxlifetime 1440
+   php_value session.save_path "/var/cpanel/php/sessions/ea-php82"
+   php_value upload_max_filesize 128M
+   php_flag zlib.output_compression Off
+</IfModule>
+# END cPanel-generated php ini directives, do not edit
+
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/gif "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/avif "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType text/css "access plus 1 month"
+  ExpiresByType text/javascript "access plus 1 month"
+  ExpiresByType application/javascript "access plus 1 month"
+  ExpiresByType application/pdf "access plus 1 month"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(ico|jpe?g|png|gif|webp|avif|svg)$">
+    Header set Cache-Control "max-age=2592000, public"
+  </FilesMatch>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "max-age=2592000, public"
+  </FilesMatch>
+</IfModule>
+
+# Sabit sayfalar (klasörler ve sistem dizinleri hariç)
+RewriteCond %{REQUEST_URI} !^/(?:api|cache|\.well-known|adminpanel|assets|includes|errors)(?:/|$)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([a-zA-Z0-9-]+)$ page.php?slug=$1 [L,QSA]
+
+# php -- BEGIN cPanel-generated handler, do not edit
+<IfModule mime_module>
+  AddHandler application/x-httpd-ea-php82 .php .php8 .phtml
+</IfModule>
+# php -- END cPanel-generated handler, do not edit
+
+# BLOGIUM PERFORMANCE: compress text responses when Apache mod_deflate is present.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml text/xml image/svg+xml
+</IfModule>

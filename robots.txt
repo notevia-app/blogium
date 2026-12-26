@@ -1,0 +1,88 @@
+User-agent: *
+Disallow: /adminpanel/
+Disallow: /includes/
+Disallow: /vendor/
+Disallow: /cache/
+Disallow: /cgi-bin/
+Disallow: /.well-known/
+
+# Auth, hesap ve aksiyon uçları (uzantılı ve uzantısız)
+Disallow: /signin
+Disallow: /signin.php
+Disallow: /signup
+Disallow: /signup.php
+Disallow: /logout
+Disallow: /logout.php
+Disallow: /account_settings
+Disallow: /account_settings.php
+Disallow: /saved_post
+Disallow: /saved_post.php
+Disallow: /liked_post
+Disallow: /liked_post.php
+Disallow: /forgot_password
+Disallow: /forgot_password.php
+Disallow: /reset_password
+Disallow: /reset_password.php
+Disallow: /sifre-sifirla/
+Disallow: /delete_account
+Disallow: /delete_account.php
+Disallow: /comment_add
+Disallow: /comment_add.php
+Disallow: /handle_comment
+Disallow: /handle_comment.php
+Disallow: /handle_like
+Disallow: /handle_like.php
+Disallow: /handle_save
+Disallow: /handle_save.php
+Disallow: /save_subscription
+Disallow: /save_subscription.php
+Disallow: /verify_email
+Disallow: /verify_email.php
+Disallow: /visitor_track
+Disallow: /visitor_track.php
+Disallow: /save_token
+Disallow: /save_token.php
+Disallow: /auto_post
+Disallow: /auto_post.php
+Disallow: /api_save_post
+Disallow: /api_save_post.php
+Disallow: /generate_ai_post
+Disallow: /generate_ai_post.php
+
+# Arama sayfaları ve parametre tuzakları
+Disallow: /arama/
+Disallow: /search
+Disallow: /search.php
+Disallow: /*?redirect=
+Disallow: /*&redirect=
+Disallow: /*?scroll=
+Disallow: /*&scroll=
+Disallow: /*?__blogium_return_scroll=
+
+# Teknik dosyalar
+Disallow: /.ftpquota
+Disallow: /.htaccess
+Disallow: /.user.ini
+Disallow: /php.ini
+Disallow: /error_log
+Disallow: /composer.json
+Disallow: /composer.lock
+
+Allow: /logo.png
+
+# Aşırı yük üreten Meta AI tarayıcıları
+User-agent: meta-externalagent
+Disallow: /
+
+User-agent: meta-externalfetcher
+Disallow: /
+
+# Sosyal medya paylaşım önizlemeleri çalışsın ama auth/arama taranmasın
+User-agent: facebookexternalhit
+Disallow: /signin
+Disallow: /signup
+Disallow: /adminpanel/
+Disallow: /arama/
+Disallow: /search
+
+Sitemap: https://www.blogium.net/sitemap.xml
